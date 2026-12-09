@@ -687,7 +687,7 @@
         const clean = line.trim().replace(/^#+\s*/, "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").trim();
         const found = headingDefinitions.find((definition) => definition.match.test(clean));
         if (found) {
-          current = { ...found, title: currentText(found.key), body: [] };
+          current = { ...found, body: [] };
           sections.push(current);
         } else if (current) current.body.push(line);
       }
