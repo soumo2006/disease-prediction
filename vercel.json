@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "buildCommand": "python scripts/build_frontend.py",
+  "buildCommand": "node scripts/build_frontend.mjs",
   "outputDirectory": "dist",
   "framework": null
 }

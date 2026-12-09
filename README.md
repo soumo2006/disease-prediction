@@ -201,7 +201,7 @@ Never commit `.env`, API keys, or other credentials. If the Render service name 
 ├── render.yaml                    # Render API service Blueprint
 ├── vercel.json                    # Vercel static frontend build
 ├── scripts/
-│   └── build_frontend.py          # Injects the public Render API origin
+│   └── build_frontend.mjs         # Injects the public Render API origin
 ├── requirements.txt
 ├── .env.example                   # Safe configuration template
 └── .gitignore
