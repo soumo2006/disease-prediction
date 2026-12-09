@@ -8,6 +8,7 @@
   <title>MediSense AI — Clinical Symptom Triage</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="medisense-config.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -308,6 +309,8 @@
     const $ = (selector) => document.querySelector(selector);
     const input = $("#symptom-search");
     const dropdown = $("#symptom-options");
+    const apiBase = String(window.MEDISENSE_API_BASE || "").replace(/\/+$/, "");
+    const apiUrl = (path) => `${apiBase}${path}`;
     const normalized = (text) => text.toLowerCase().replaceAll("_", " ").replace(/\s+/g, " ").trim();
     const defaultUi = Object.fromEntries([...document.querySelectorAll("[data-i18n]")].map((element) => [element.dataset.i18n, element.textContent]));
     const headingDefinitions = [
@@ -489,7 +492,7 @@
     }
     async function loadDiseases() {
       try {
-        const response = await fetch("/api/diseases");
+        const response = await fetch(apiUrl("/api/diseases"));
         if (!response.ok) throw new Error("Could not load model diseases.");
         const data = await response.json();
         state.diseases = data.diseases || [];
@@ -748,7 +751,7 @@
       $("#result-content").classList.add("hidden");
       setLoading(true);
       try {
-        const response = await fetch("/api/predict", {
+        const response = await fetch(apiUrl("/api/predict"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ symptoms: state.symptoms.map((item) => item.value) })
@@ -908,7 +911,7 @@
     }
     async function loadSymptoms() {
       try {
-        const response = await fetch("/api/symptoms");
+        const response = await fetch(apiUrl("/api/symptoms"));
         if (!response.ok) throw new Error("Could not load symptoms.");
         const data = await response.json();
         state.options = data.symptoms || [];

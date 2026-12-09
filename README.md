@@ -156,15 +156,35 @@ Unknown symptoms are rejected rather than silently passed to the classifier. The
 
 <br>
 
-## ☁️ Deploying
+## ☁️ Deploying · Vercel + Render
 
-GitHub is the source-code home; it does not host the running FastAPI server. Deploy to a Python-compatible web host, configure `GROQ_API_KEY` through the host's **private environment-variable settings**, and start the app with:
+The repository includes a Render Blueprint for the FastAPI backend and a Vercel build configuration for the static frontend. Deploy the **Render backend first**, then configure the frontend with its URL.
 
-```bash
-uvicorn app:app --host 0.0.0.0 --port $PORT
-```
+### 1 · Deploy the API on Render
 
-Use your platform's documented port variable if it differs from `$PORT`. Never commit `.env`, API keys, or other credentials.
+1. In Render, choose **New → Blueprint** and connect `soumo2006/disease-prediction`.
+2. Render reads [`render.yaml`](./render.yaml) and creates the `medisense-soumo2006-api` web service.
+3. Add `GROQ_API_KEY` to the service's **private environment variables** in Render, then deploy.
+4. Wait for the service health check to pass. Its URL will look like `https://medisense-soumo2006-api.onrender.com`.
+
+The Blueprint uses Render's free instance. Free services can spin down while idle, so the first request after inactivity may take longer.
+
+### 2 · Deploy the frontend on Vercel
+
+1. In Vercel, choose **Add New → Project** and import `soumo2006/disease-prediction`.
+2. Keep the project root as the repository root; Vercel uses [`vercel.json`](./vercel.json) to build the static files from `static/`.
+3. Add this environment variable for **Production** (and Preview too, if wanted):
+
+   | Name | Value |
+   |:--|:--|
+   | `MEDISENSE_API_BASE_URL` | Your Render service origin, e.g. `https://medisense-soumo2006-api.onrender.com` |
+
+   Use the origin only: no trailing slash and no `/api` path.
+4. Deploy. The build creates `medisense-config.js` with the API origin; no secrets are included in the frontend.
+
+The frontend sends prediction requests directly to Render. The backend permits browser CORS requests; keep the Groq key configured only on Render. GitHub does not host or run either service.
+
+Never commit `.env`, API keys, or other credentials. If the Render service name is unavailable, update `name` in `render.yaml` and use the resulting service URL as `MEDISENSE_API_BASE_URL`.
 
 <br>
 
@@ -174,9 +194,14 @@ Use your platform's documented port variable if it differs from `$PORT`. Never c
 .
 ├── app.py                         # FastAPI routes and model integration
 ├── static/
-│   └── index.html                 # Mobile-first single-page app
+│   ├── index.html                 # Mobile-first single-page app
+│   └── medisense-config.js        # Same-origin default for local/Render use
 ├── disease_prediction_bundle.pkl  # Bundled classifier, encoder, and features
 ├── disease_suggesion.py           # Original Groq advisory implementation
+├── render.yaml                    # Render API service Blueprint
+├── vercel.json                    # Vercel static frontend build
+├── scripts/
+│   └── build_frontend.py          # Injects the public Render API origin
 ├── requirements.txt
 ├── .env.example                   # Safe configuration template
 └── .gitignore

@@ -227,6 +227,11 @@ def home() -> FileResponse:
     return FileResponse(STATIC_DIR / "index.html")
 
 
+@app.get("/medisense-config.js", include_in_schema=False)
+def frontend_config() -> FileResponse:
+    return FileResponse(STATIC_DIR / "medisense-config.js", media_type="application/javascript")
+
+
 @app.get("/api/symptoms")
 def get_symptoms() -> dict[str, list[dict[str, str]]]:
     if not symptom_columns:

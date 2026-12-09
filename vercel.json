@@ -1,0 +1,6 @@
+{
+  "version": 2,
+  "buildCommand": "python scripts/build_frontend.py",
+  "outputDirectory": "dist",
+  "framework": null
+}
