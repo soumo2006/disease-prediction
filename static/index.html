@@ -1,0 +1,999 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f0fdfa">
+  <meta name="description" content="MediSense AI offers preliminary, AI-assisted symptom awareness and wellness guidance.">
+  <title>MediSense AI — Clinical Symptom Triage</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root{--teal:#0d9488;--blue:#0284c7;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0}
+    *{box-sizing:border-box}
+    body{margin:0;background:radial-gradient(ellipse at 2% 2%,rgba(153,246,228,.30),transparent 34%),radial-gradient(ellipse at 96% 14%,rgba(186,230,253,.28),transparent 31%),linear-gradient(135deg,#f0fdfa 0%,#f8fafc 57%,#f8fafc 100%);color:var(--ink);font-family:Inter,system-ui,sans-serif;min-height:100vh}
+    h1,h2,h3,.display{font-family:"Plus Jakarta Sans",Inter,sans-serif}
+    .card{background:rgba(255,255,255,.92);border:1px solid var(--line);border-radius:24px;box-shadow:0 12px 32px rgba(15,23,42,.045),0 2px 6px rgba(15,23,42,.025)}
+    .soft-card{border:1px solid #e8eef4;border-radius:18px;background:linear-gradient(145deg,#fff,#fbfdff)}
+    .transition{transition:all .2s ease}
+    .scrollbar::-webkit-scrollbar{width:7px}.scrollbar::-webkit-scrollbar-thumb{background:#cbd5e1;border-radius:99px}
+    .search-option[data-active="true"]{background:#f0fdfa;color:#0f766e}
+    .ring-progress{transition:stroke-dashoffset 1.15s cubic-bezier(.2,.8,.2,1),stroke .35s ease;transform:rotate(-90deg);transform-origin:50% 50%}
+    .loading-shimmer{background:linear-gradient(100deg,#f1f5f9 20%,#e2e8f0 38%,#f1f5f9 56%);background-size:200% 100%;animation:shimmer 1.35s infinite linear}
+    @keyframes shimmer{to{background-position-x:-200%}}
+    @keyframes pulse{50%{box-shadow:0 0 0 9px rgba(13,148,136,0)}}
+    .pulse-dot{animation:pulse 1.8s infinite}
+    .fade-in{animation:appear .45s ease both}
+    @keyframes appear{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+    .advisor-content p{margin:.35rem 0}.advisor-content ul{list-style:none;padding:0;margin:.65rem 0}
+    .advisor-content li{position:relative;padding-left:1rem;margin:.5rem 0;color:#475569;line-height:1.65}
+    .advisor-content li:before{content:"";position:absolute;left:0;top:.65rem;width:5px;height:5px;border-radius:50%;background:#0d9488}
+    .advisor-content strong{color:#0f172a;font-weight:650}
+    .snap-row{scrollbar-width:none}.snap-row::-webkit-scrollbar{display:none}
+    .app-nav{padding-bottom:max(.65rem,env(safe-area-inset-bottom))}
+    .condition-backdrop{background:rgba(15,23,42,.48);backdrop-filter:blur(5px)}
+    .condition-sheet{max-height:min(86dvh,760px);overflow-y:auto;overscroll-behavior:contain}
+    @media(max-width:639px){.condition-sheet{position:absolute;inset:auto 0 0;border-radius:26px 26px 0 0;padding-bottom:max(1.25rem,env(safe-area-inset-bottom))}}
+    @media print{body{background:#fff!important}.no-print,.app-nav,header .status-area,#intake-card,#home-view,footer{display:none!important}.card,.soft-card{box-shadow:none!important;border-color:#cbd5e1!important;break-inside:avoid}.results{display:block!important}.results-grid{display:block!important}.advisor-card{margin-top:12px}.ring-progress{transition:none!important}main{max-width:none!important;padding:0!important}}
+  </style>
+</head>
+<body>
+  <header class="mx-auto max-w-[1440px] px-5 pt-6 sm:px-8 lg:px-10">
+    <div class="flex flex-col gap-5 border-b border-slate-200/75 pb-6 sm:flex-row sm:items-center sm:justify-between">
+      <div class="flex items-center gap-3.5">
+        <div class="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-teal-600 to-cyan-600 text-white shadow-lg shadow-teal-900/15">
+          <svg width="29" height="29" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M16 28s-11-6.2-11-15.1A6.2 6.2 0 0 1 16 9.2a6.2 6.2 0 0 1 11 3.7C27 21.8 16 28 16 28Z" stroke="white" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M7.5 16h5l2-4 3.2 8 2-4h5" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div>
+          <div class="display text-[19px] font-extrabold tracking-[-.04em] text-slate-900">MediSense <span class="text-teal-700">AI</span></div>
+          <p class="mt-0.5 text-[11px] font-medium tracking-wide text-slate-500 sm:text-xs">Clinical Symptom Triage &amp; Wellness Intelligence</p>
+        </div>
+      </div>
+      <div class="status-area flex flex-wrap items-center gap-2">
+        <div class="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white/80 px-3 py-2 text-xs font-semibold text-emerald-800 shadow-sm">
+          <span class="pulse-dot h-2 w-2 rounded-full bg-emerald-500"></span><span id="engine-status">AI Engine Ready</span>
+        </div>
+        <div class="inline-flex items-center gap-1.5 rounded-full border border-sky-100 bg-sky-50/80 px-3 py-2 text-xs font-medium text-sky-800">
+          <i data-lucide="info" class="h-3.5 w-3.5"></i><span data-i18n="non-clinical">Non-Clinical Guidance</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-[1440px] px-5 pb-28 pt-5 sm:px-8 sm:pb-10 lg:px-10">
+    <section id="home-view" class="fade-in">
+      <div class="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0f766e] via-[#0d9488] to-[#0284c7] px-5 py-7 text-white shadow-xl shadow-teal-900/15 sm:px-8 sm:py-9">
+        <div class="absolute -right-10 -top-20 h-64 w-64 rounded-full border border-white/10"></div><div class="absolute -right-1 top-[-3.4rem] h-48 w-48 rounded-full border border-white/10"></div>
+        <div class="relative grid items-center gap-6 md:grid-cols-[1.4fr_.6fr]">
+          <div>
+            <div class="mb-3 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.13em] text-teal-50"><i data-lucide="heart-pulse" class="h-3.5 w-3.5"></i>Your personal wellness companion</div>
+            <h1 class="display max-w-xl text-[30px] font-bold leading-[1.12] tracking-[-.045em] sm:text-[42px]">A little more clarity<br class="hidden sm:block"> for how you feel.</h1>
+            <p class="mt-3 max-w-lg text-sm leading-6 text-teal-50/90">Explore health context for India, then check in with your symptoms for a private, AI-assisted wellness overview.</p>
+            <button id="start-check" type="button" class="mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-teal-800 shadow-lg transition hover:-translate-y-0.5 hover:bg-teal-50"><i data-lucide="scan-heart" class="h-4 w-4"></i>Start a symptom check<i data-lucide="arrow-right" class="ml-1 h-4 w-4"></i></button>
+            <p class="mt-3 text-[10px] font-medium text-teal-50/75"><i data-lucide="lock-keyhole" class="mr-1 inline h-3 w-3"></i>No account needed · Not a medical diagnosis</p>
+          </div>
+          <div class="hidden justify-center md:flex">
+            <div class="relative grid h-44 w-44 place-items-center rounded-[42px] border border-white/20 bg-white/10 backdrop-blur-md">
+              <div class="absolute inset-3 rounded-[34px] border border-white/15"></div>
+              <i data-lucide="heart-pulse" class="h-[76px] w-[76px] stroke-[1.25] text-white"></i>
+              <span class="absolute -bottom-3 -left-7 rounded-xl border border-white/20 bg-white/15 px-3 py-2 text-[10px] font-semibold backdrop-blur-md"><span class="mr-1.5 inline-block h-1.5 w-1.5 rounded-full bg-emerald-300"></span>Here for your next step</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <section class="mt-7" aria-labelledby="india-snapshot-title">
+        <div class="mb-3 flex items-end justify-between gap-3">
+          <div><p class="text-[10px] font-bold uppercase tracking-[.16em] text-teal-700">A wider perspective</p><h2 id="india-snapshot-title" class="display mt-1 text-lg font-bold tracking-tight text-slate-900">India health snapshot</h2></div>
+          <span class="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-slate-500">Population-level context</span>
+        </div>
+        <div class="snap-row -mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2 sm:grid sm:grid-cols-3 sm:overflow-visible">
+          <article class="card min-w-[255px] snap-start p-4 sm:min-w-0">
+            <div class="flex items-center justify-between"><span class="grid h-9 w-9 place-items-center rounded-xl bg-violet-50 text-violet-700"><i data-lucide="activity" class="h-4 w-4"></i></span><span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">ICMR–INDIAB · 2021</span></div>
+            <p class="display mt-3 text-[26px] font-extrabold tracking-[-.045em] text-slate-900">101 million</p><p class="mt-0.5 text-xs font-semibold text-slate-700">people living with diabetes</p>
+            <a href="https://pubmed.ncbi.nlm.nih.gov/37301218/" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center gap-1 text-[10px] font-semibold text-teal-700 hover:text-teal-900">Study source <i data-lucide="arrow-up-right" class="h-3 w-3"></i></a>
+          </article>
+          <article class="card min-w-[255px] snap-start p-4 sm:min-w-0">
+            <div class="flex items-center justify-between"><span class="grid h-9 w-9 place-items-center rounded-xl bg-rose-50 text-rose-700"><i data-lucide="heart" class="h-4 w-4"></i></span><span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">ICMR–INDIAB · 2021</span></div>
+            <p class="display mt-3 text-[26px] font-extrabold tracking-[-.045em] text-slate-900">315 million</p><p class="mt-0.5 text-xs font-semibold text-slate-700">estimated with hypertension</p>
+            <a href="https://pubmed.ncbi.nlm.nih.gov/37301218/" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center gap-1 text-[10px] font-semibold text-teal-700 hover:text-teal-900">Study source <i data-lucide="arrow-up-right" class="h-3 w-3"></i></a>
+          </article>
+          <article class="card min-w-[255px] snap-start p-4 sm:min-w-0">
+            <div class="flex items-center justify-between"><span class="grid h-9 w-9 place-items-center rounded-xl bg-sky-50 text-sky-700"><i data-lucide="stethoscope" class="h-4 w-4"></i></span><span class="text-[9px] font-bold uppercase tracking-wider text-slate-400">WHO · 2023 estimates</span></div>
+            <p class="display mt-3 text-[26px] font-extrabold tracking-[-.045em] text-slate-900">26% <span class="text-[14px] font-bold tracking-normal text-slate-500">of global TB</span></p><p class="mt-0.5 text-xs font-semibold text-slate-700">burden was in India</p>
+            <a href="https://www.who.int/teams/global-tuberculosis-programme/tb-reports/global-tuberculosis-report-2024" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center gap-1 text-[10px] font-semibold text-teal-700 hover:text-teal-900">WHO report <i data-lucide="arrow-up-right" class="h-3 w-3"></i></a>
+          </article>
+        </div>
+        <p class="mt-1 text-[9px] leading-4 text-slate-400">National estimates are population-level research, not a measure of your personal risk. See linked sources for methodology and context.</p>
+      </section>
+
+      <section class="mt-7" aria-labelledby="common-conditions-title">
+        <div class="mb-3 flex items-end justify-between gap-3">
+          <div><p class="text-[10px] font-bold uppercase tracking-[.16em] text-teal-700">Explore the model</p><h2 id="common-conditions-title" class="display mt-1 text-lg font-bold tracking-tight text-slate-900">Common conditions</h2></div>
+          <span id="model-condition-count" class="text-[10px] font-medium text-slate-400">Conditions represented in the model</span>
+        </div>
+        <div id="disease-cards" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6"></div>
+        <p class="mt-2 text-[10px] leading-4 text-slate-400">These are examples from the model’s label list, not a ranking of prevalence or a claim that the model can confirm any condition.</p>
+      </section>
+    </section>
+
+    <div id="workspace-view" class="mt-7 hidden">
+    <div class="mb-4 flex items-center justify-between gap-3">
+      <div><p class="text-[10px] font-bold uppercase tracking-[.15em] text-teal-700">Your check-in</p><h2 class="display mt-1 text-xl font-bold tracking-tight text-slate-900">How are you feeling today?</h2></div>
+      <button id="back-home" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-teal-200 hover:text-teal-800"><i data-lucide="arrow-left" class="h-3.5 w-3.5"></i>Home</button>
+    </div>
+    <div class="grid items-start gap-5 xl:grid-cols-[minmax(350px,0.82fr)_minmax(0,1.45fr)]">
+      <section id="intake-card" class="card p-5 sm:p-6">
+        <div class="mb-5 flex items-start justify-between gap-3">
+          <div class="flex gap-3">
+            <div class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-teal-50 text-teal-700"><i data-lucide="clipboard-plus" class="h-5 w-5"></i></div>
+            <div><h2 class="display text-base font-bold text-slate-900" data-i18n="symptom-intake-title">Symptom intake</h2><p class="mt-1 text-xs leading-5 text-slate-500" data-i18n="symptom-intake-description">Select the symptoms that best describe how you feel.</p></div>
+          </div>
+          <span class="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600"><span id="symptom-count">0</span> <span id="selected-label" data-i18n="selected-label">selected</span></span>
+        </div>
+
+        <label for="symptom-search" class="mb-2 block text-xs font-semibold text-slate-700" data-i18n="choose-symptoms">Choose your symptoms</label>
+        <div class="relative">
+          <div class="flex items-center rounded-xl border border-slate-200 bg-white px-3.5 transition focus-within:border-teal-500 focus-within:ring-4 focus-within:ring-teal-500/10">
+            <i data-lucide="list-checks" class="h-4 w-4 shrink-0 text-slate-400"></i>
+            <input id="symptom-search" type="text" readonly autocomplete="off" role="combobox" aria-expanded="false" aria-controls="symptom-options" aria-haspopup="listbox" aria-autocomplete="none" placeholder="Tap to select from the symptom list" class="h-12 w-full cursor-pointer bg-transparent px-3 text-sm text-slate-800 outline-none placeholder:text-slate-400" aria-label="Select symptoms from the model list">
+            <i data-lucide="chevron-down" class="h-4 w-4 shrink-0 text-slate-400"></i>
+          </div>
+          <div id="symptom-options" role="listbox" aria-multiselectable="true" class="scrollbar mt-2 hidden max-h-60 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-slate-900/10"></div>
+        </div>
+
+        <div class="mt-4 flex min-h-11 flex-wrap content-start gap-2" id="selected-symptoms" aria-live="polite">
+          <p id="empty-selection" class="py-2 text-xs text-slate-400" data-i18n="no-selected-symptoms">Your selected symptoms will appear here.</p>
+        </div>
+        <p class="mt-1 text-[10px] text-slate-400" data-i18n="selection-instruction">Select one or more symptoms from the model list. You can change your selections before analysis.</p>
+        <div class="mt-1 flex justify-end">
+          <button id="clear-button" type="button" class="rounded-lg px-2 py-1 text-xs font-semibold text-slate-400 transition hover:bg-slate-50 hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-40" disabled data-i18n="clear-all">Clear all</button>
+        </div>
+
+        <div class="my-4 h-px bg-slate-100"></div>
+        <div class="mb-2.5 flex items-center justify-between">
+          <p class="text-xs font-semibold text-slate-700" data-i18n="quick-add">Quick-add common symptoms</p><span class="text-[10px] font-medium uppercase tracking-wider text-slate-400" data-i18n="try-sample">Try a sample</span>
+        </div>
+        <div class="flex flex-wrap gap-2" id="presets">
+          <button type="button" data-preset="Skin Rash &amp; Itching" data-i18n="preset-rash" class="preset-chip">Skin Rash &amp; Itching</button>
+          <button type="button" data-preset="Fever &amp; Chills" data-i18n="preset-fever" class="preset-chip">Fever &amp; Chills</button>
+          <button type="button" data-preset="Sneezing &amp; Cold" data-i18n="preset-cold" class="preset-chip">Sneezing &amp; Cold</button>
+          <button type="button" data-preset="Headache &amp; Nausea" data-i18n="preset-headache" class="preset-chip">Headache &amp; Nausea</button>
+        </div>
+        <p id="preset-note" class="mt-2 hidden text-[11px] leading-4 text-amber-700"></p>
+
+        <div class="mt-5 rounded-xl border border-sky-100 bg-sky-50/70 p-3.5">
+          <div class="flex gap-2.5">
+            <i data-lucide="shield-check" class="mt-0.5 h-4 w-4 shrink-0 text-sky-700"></i>
+            <p class="text-[11px] leading-[1.65] text-sky-900/80" data-i18n="privacy-note">Your selection is processed securely for this prediction. Avoid entering identifying or sensitive personal information.</p>
+          </div>
+        </div>
+        <button id="analyze-button" type="button" class="mt-4 flex min-h-[50px] w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-teal-700 via-teal-600 to-cyan-600 px-4 py-3 text-sm font-bold text-white shadow-lg shadow-teal-800/15 transition hover:-translate-y-0.5 hover:shadow-xl hover:shadow-teal-800/20 disabled:cursor-not-allowed disabled:opacity-65 disabled:hover:translate-y-0">
+          <i data-lucide="sparkles" class="h-4 w-4" id="analyze-icon"></i><span id="analyze-label" data-i18n="analyze">Run AI Diagnostic Analysis</span>
+        </button>
+        <p id="form-error" role="alert" class="mt-2 hidden text-xs font-medium text-rose-600"></p>
+      </section>
+
+      <section id="results" class="results min-w-0" aria-live="polite">
+        <div id="welcome-state" class="card flex min-h-[440px] flex-col items-center justify-center px-6 py-12 text-center">
+          <div class="relative mb-5 grid h-[88px] w-[88px] place-items-center rounded-[28px] bg-gradient-to-br from-teal-50 to-sky-50 text-teal-700">
+            <i data-lucide="heart-pulse" class="h-10 w-10"></i>
+            <span class="absolute -right-1 -top-1 h-4 w-4 rounded-full border-[3px] border-white bg-emerald-400"></span>
+          </div>
+          <h2 class="display text-xl font-bold tracking-tight text-slate-900" data-i18n="welcome-title">Your wellness overview starts here</h2>
+          <p class="mt-2 max-w-sm text-sm leading-6 text-slate-500" data-i18n="welcome-description">Choose one or more symptoms and run an analysis to view model estimates and personalized wellness guidance.</p>
+          <div class="mt-7 flex flex-wrap justify-center gap-2">
+            <span class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-500">Preliminary insights</span>
+            <span class="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-[11px] font-medium text-slate-500">Always clinician-first</span>
+          </div>
+        </div>
+        <div id="loading-state" class="hidden">
+          <div class="grid gap-4 md:grid-cols-[1.1fr_.9fr]">
+            <div class="card h-56 p-5"><div class="loading-shimmer h-4 w-36 rounded"></div><div class="mt-7 loading-shimmer h-8 w-2/3 rounded"></div><div class="mt-4 loading-shimmer h-3 w-1/2 rounded"></div></div>
+            <div class="card h-56 p-5"><div class="loading-shimmer h-4 w-40 rounded"></div><div class="mt-5 space-y-4"><div class="loading-shimmer h-4 rounded"></div><div class="loading-shimmer h-4 rounded"></div><div class="loading-shimmer h-4 rounded"></div></div></div>
+          </div>
+          <div class="card mt-4 p-5"><div class="loading-shimmer h-4 w-48 rounded"></div><div class="mt-5 grid gap-3 sm:grid-cols-2"><div class="loading-shimmer h-32 rounded-xl"></div><div class="loading-shimmer h-32 rounded-xl"></div><div class="loading-shimmer h-32 rounded-xl"></div><div class="loading-shimmer h-32 rounded-xl"></div></div></div>
+        </div>
+
+        <div id="result-content" class="hidden">
+          <div class="results-grid grid gap-4 md:grid-cols-[1.1fr_.9fr]">
+            <article class="card relative overflow-hidden p-5 sm:p-6">
+              <div class="absolute -right-12 -top-16 h-48 w-48 rounded-full bg-teal-50/80 blur-2xl"></div>
+              <div class="relative flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-[.12em] text-slate-500"><i data-lucide="scan-heart" class="h-4 w-4 text-teal-700"></i><span data-i18n="primary-estimate">Primary model estimate</span></div>
+                <span class="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-semibold text-slate-500">Random Forest</span>
+              </div>
+              <div class="relative mt-6 flex items-center gap-4">
+                <div class="relative h-[116px] w-[116px] shrink-0">
+                  <svg viewBox="0 0 120 120" class="h-full w-full" aria-label="Prediction confidence">
+                    <circle cx="60" cy="60" r="49" fill="none" stroke="#e8eef3" stroke-width="9"/>
+                    <circle id="confidence-ring" class="ring-progress" cx="60" cy="60" r="49" fill="none" stroke="#10b981" stroke-width="9" stroke-linecap="round" stroke-dasharray="307.876" stroke-dashoffset="307.876"/>
+                  </svg>
+                  <div class="absolute inset-0 flex flex-col items-center justify-center"><span id="confidence-value" class="display text-[24px] font-extrabold tracking-tight text-slate-900">0%</span><span class="text-[9px] font-semibold uppercase tracking-wider text-slate-400" data-i18n="estimate-label">estimate</span></div>
+                </div>
+                <div class="min-w-0">
+                  <p class="text-[10px] font-bold uppercase tracking-[.13em] text-slate-400" data-i18n="predicted-condition">Predicted condition</p>
+                  <h2 id="disease-name" class="display mt-1.5 break-words text-xl font-bold leading-tight tracking-[-.035em] text-slate-900 sm:text-2xl">—</h2>
+                  <span id="confidence-tier" class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700"><span class="h-1.5 w-1.5 rounded-full bg-current"></span><span id="confidence-tier-label" data-i18n="confidence-high">High confidence</span></span>
+                </div>
+              </div>
+              <p class="relative mt-4 border-t border-slate-100 pt-3 text-[11px] leading-5 text-slate-500" data-i18n="probability-note">A probability score reflects model output, not the likelihood of a confirmed diagnosis.</p>
+            </article>
+            <article class="card p-5 sm:p-6">
+              <div class="flex items-center justify-between">
+                <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-[.12em] text-slate-500"><i data-lucide="chart-no-axes-column-increasing" class="h-4 w-4 text-sky-700"></i><span data-i18n="differential-estimates">Differential estimates</span></div>
+                <span class="text-[10px] font-medium text-slate-400" data-i18n="top-predictions">Top 3 outputs</span>
+              </div>
+              <div id="prediction-bars" class="mt-7 space-y-5"></div>
+              <p class="mt-6 border-t border-slate-100 pt-3 text-[11px] leading-5 text-slate-400" data-i18n="differential-note">These are comparative model scores and should not be used to rule conditions in or out.</p>
+            </article>
+          </div>
+          <div class="card mt-4 p-5 sm:p-6">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+              <div><div class="flex items-center gap-2 text-xs font-bold uppercase tracking-[.12em] text-slate-500"><i data-lucide="sparkles" class="h-4 w-4 text-teal-700"></i><span data-i18n="ai-advisor">AI wellness advisor</span></div><p class="mt-1.5 text-xs text-slate-400" data-i18n="advisor-description">Practical, non-clinical guidance based on your selected symptoms</p></div>
+              <div class="no-print flex gap-2">
+                <button id="copy-button" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-teal-200 hover:bg-teal-50 hover:text-teal-800"><i data-lucide="copy" class="h-3.5 w-3.5"></i><span data-i18n="copy-summary">Copy Clinical Summary</span></button>
+                  <button id="print-button" type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-sky-200 hover:bg-sky-50 hover:text-sky-800"><i data-lucide="printer" class="h-3.5 w-3.5"></i><span class="hidden sm:inline" data-i18n="print-report">Print</span></button>
+              </div>
+            </div>
+            <div id="advisor-cards" class="grid gap-3 sm:grid-cols-2"></div>
+            <div id="helpline-callout" class="mt-3 hidden rounded-xl border border-sky-200 bg-gradient-to-r from-sky-50 to-teal-50 p-4">
+              <div class="flex gap-3"><div class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white text-sky-700 shadow-sm"><i data-lucide="phone" class="h-4 w-4"></i></div><div><h3 class="text-xs font-bold text-sky-950">India health guidance</h3><p class="mt-1 text-xs leading-5 text-sky-900/80">eSanjeevani and the 104 health helpline are mentioned in your advisory. Availability may vary by location.</p></div></div>
+            </div>
+          </div>
+          <div class="mt-4 flex items-start gap-2.5 rounded-xl border border-amber-200/80 bg-amber-50/80 px-4 py-3">
+            <i data-lucide="triangle-alert" class="mt-0.5 h-4 w-4 shrink-0 text-amber-700"></i>
+            <p class="text-[11px] leading-[1.65] text-amber-900/85"><strong>Important:</strong> This AI-assisted overview is for general informational purposes only. It is not a diagnosis and does not replace professional medical advice, examination, or treatment. Seek urgent care for severe or rapidly worsening symptoms.</p>
+          </div>
+          <div class="no-print mt-4 flex flex-col items-center justify-between gap-3 rounded-2xl border border-teal-100 bg-gradient-to-r from-teal-50 to-sky-50 p-4 sm:flex-row">
+            <div class="flex items-center gap-3"><span class="grid h-10 w-10 place-items-center rounded-xl bg-white text-teal-700 shadow-sm"><i data-lucide="file-down" class="h-5 w-5"></i></span><div><h3 class="text-sm font-bold text-slate-900" data-i18n="keep-copy">Keep a copy for your clinician</h3><p class="mt-0.5 text-[11px] text-slate-500" data-i18n="pdf-description">Download your symptoms, model estimates, advisory, and disclaimer as a PDF.</p></div></div>
+            <button id="download-button" type="button" class="inline-flex min-h-10 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-teal-800 sm:w-auto"><i data-lucide="download" class="h-4 w-4"></i><span data-i18n="download-pdf">Download PDF report</span></button>
+          </div>
+        </div>
+      </section>
+    </div>
+    </div>
+
+    <footer class="mt-7 border-t border-slate-200/80 pt-5 text-center">
+      <p class="text-[11px] leading-5 text-slate-500" data-i18n="footer-disclaimer">MediSense AI provides preliminary, AI-assisted insights—not a substitute for professional medical diagnosis or care.</p>
+      <p class="mt-1 text-[10px] text-slate-400" data-i18n="footer-reminder">Use your judgment and consult a qualified healthcare professional about health concerns.</p>
+    </footer>
+  </main>
+  <div id="condition-modal" class="condition-backdrop fixed inset-0 z-50 hidden items-end justify-center p-0 sm:items-center sm:p-5" role="presentation">
+    <section class="condition-sheet w-full rounded-t-[26px] border border-slate-200 bg-white p-5 shadow-2xl sm:max-w-lg sm:rounded-[26px] sm:p-6" role="dialog" aria-modal="true" aria-labelledby="condition-modal-title" aria-describedby="condition-modal-description">
+      <div class="mx-auto mb-4 h-1 w-10 rounded-full bg-slate-200 sm:hidden"></div>
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex items-start gap-3">
+          <span id="condition-modal-icon" class="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-rose-50 text-rose-700"><i data-lucide="triangle-alert" class="h-5 w-5"></i></span>
+          <div><p class="text-[10px] font-bold uppercase tracking-[.15em] text-rose-700">Know the warning signs</p><h2 id="condition-modal-title" class="display mt-1 text-xl font-bold tracking-tight text-slate-900"></h2></div>
+        </div>
+        <button id="condition-modal-close" type="button" class="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-600 transition hover:bg-slate-200" aria-label="Close condition details"><i data-lucide="x" class="h-4 w-4"></i></button>
+      </div>
+      <p id="condition-modal-description" class="mt-4 text-sm leading-6 text-slate-600"></p>
+      <div class="mt-4 rounded-2xl border border-amber-200 bg-amber-50/80 p-4">
+        <h3 class="flex items-center gap-2 text-xs font-bold text-amber-950"><i data-lucide="heart-pulse" class="h-4 w-4 text-amber-700"></i>Possible serious complications</h3>
+        <ul id="condition-complications" class="mt-2 list-disc space-y-1.5 pl-5 text-xs leading-5 text-amber-950/85"></ul>
+        <p class="mt-2 text-[10px] leading-4 text-amber-900/70">These are possible effects, not inevitable outcomes. Early assessment and appropriate care can reduce risk.</p>
+      </div>
+      <div class="mt-3 rounded-2xl border border-rose-200 bg-rose-50/80 p-4">
+        <h3 class="flex items-center gap-2 text-xs font-bold text-rose-950"><i data-lucide="siren" class="h-4 w-4 text-rose-700"></i>Get urgent medical help if</h3>
+        <ul id="condition-warning-signs" class="mt-2 list-disc space-y-1.5 pl-5 text-xs leading-5 text-rose-950/85"></ul>
+      </div>
+      <a id="condition-source" class="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-teal-700 hover:text-teal-900" target="_blank" rel="noopener noreferrer">Read a trusted health source<i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i></a>
+      <div class="mt-4 border-t border-slate-100 pt-3">
+        <p class="text-[10px] leading-4 text-slate-500">A condition card is educational, not a diagnosis or a prediction about you. Warning signs can have many causes. If someone appears seriously unwell, seek emergency care in your area now.</p>
+      </div>
+    </section>
+  </div>
+  <div id="toast" class="pointer-events-none fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 translate-y-3 items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-xs font-semibold text-white opacity-0 shadow-xl transition-all" role="status"><i data-lucide="check" class="h-4 w-4 text-emerald-300"></i><span id="toast-message">Copied to clipboard</span></div>
+  <nav class="app-nav no-print fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/80 bg-white/95 px-5 pt-2 shadow-[0_-8px_24px_rgba(15,23,42,.06)] backdrop-blur-md sm:hidden" aria-label="Main navigation">
+    <div class="mx-auto flex max-w-lg items-center justify-around">
+      <button id="nav-home" type="button" class="flex min-w-[72px] flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-semibold text-slate-500"><i data-lucide="house" class="h-4 w-4"></i>Home</button>
+      <button id="nav-check" type="button" class="flex min-w-[72px] flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-semibold text-teal-700"><i data-lucide="scan-heart" class="h-4 w-4"></i>Check in</button>
+      <button id="nav-report" type="button" disabled class="flex min-w-[72px] flex-col items-center gap-1 rounded-xl px-3 py-1.5 text-[10px] font-semibold text-slate-300 disabled:cursor-not-allowed"><i data-lucide="file-text" class="h-4 w-4"></i>Report</button>
+    </div>
+  </nav>
+  <style>
+    .preset-chip{border:1px solid #e2e8f0;background:#fff;border-radius:999px;padding:7px 10px;color:#475569;font-size:10px;font-weight:600;transition:all .18s ease}
+    .preset-chip:hover{border-color:#99f6e4;background:#f0fdfa;color:#0f766e;transform:translateY(-1px)}
+  </style>
+  <script>
+    const state = { symptoms: [], options: [], diseases: [], activeIndex: -1, advice: "", prediction: null, isLoading: false };
+    const $ = (selector) => document.querySelector(selector);
+    const input = $("#symptom-search");
+    const dropdown = $("#symptom-options");
+    const normalized = (text) => text.toLowerCase().replaceAll("_", " ").replace(/\s+/g, " ").trim();
+    const defaultUi = Object.fromEntries([...document.querySelectorAll("[data-i18n]")].map((element) => [element.dataset.i18n, element.textContent]));
+    const headingDefinitions = [
+      { match: /Disease\s*&\s*Symptom\s*Analysis/i, title: "Disease & Symptom Analysis", key: "section-disease-analysis", icon: "activity", tone: "teal" },
+      { match: /Home\s*Care\s*&\s*Comfort\s*Routine/i, title: "Home Care & Comfort Routine", key: "section-home-care", icon: "house", tone: "violet" },
+      { match: /Hydration\s*&\s*Nutrition\s*Habits/i, title: "Hydration & Nutrition Habits", key: "section-hydration", icon: "droplets", tone: "sky" },
+      { match: /Doctor\s*Consultation\s*&\s*Precautions/i, title: "Doctor Consultation & Precautions", key: "section-doctor", icon: "stethoscope", tone: "amber" },
+      { match: /Advisor'?s\s*Quick\s*Recommendation/i, title: "Advisor's Quick Recommendation", key: "section-recommendation", icon: "circle-check", tone: "emerald" }
+    ];
+    const toneClasses = {
+      teal: "border-teal-100 bg-teal-50/45 text-teal-700",
+      violet: "border-violet-100 bg-violet-50/45 text-violet-700",
+      sky: "border-sky-100 bg-sky-50/45 text-sky-700",
+      amber: "border-amber-100 bg-amber-50/45 text-amber-700",
+      emerald: "border-emerald-100 bg-emerald-50/45 text-emerald-700"
+    };
+    const featuredDiseases = [
+      {
+        name: "Diabetes", icon: "activity", text: "A long-term condition affecting how the body regulates blood sugar.", tone: "violet",
+        description: "Diabetes can often be managed with ongoing professional care. Persistently high blood sugar can gradually damage blood vessels and nerves.",
+        complications: ["Heart disease and stroke", "Kidney damage and vision loss", "Nerve damage and foot ulcers"],
+        warningSigns: ["Confusion, fainting, or unusual difficulty staying awake", "Repeated vomiting or trouble breathing", "A foot wound with spreading redness, swelling, or fever"],
+        source: "https://www.who.int/news-room/fact-sheets/detail/diabetes"
+      },
+      {
+        name: "Hypertension", icon: "heart-pulse", text: "Persistently raised blood pressure needs professional assessment.", tone: "rose",
+        description: "High blood pressure often has no noticeable symptoms. If it remains uncontrolled, it can strain blood vessels and organs over time.",
+        complications: ["Heart disease and heart attack", "Stroke", "Kidney damage"],
+        warningSigns: ["Chest pain or difficulty breathing", "Sudden weakness, confusion, or difficulty speaking", "Sudden vision changes or an unusually severe headache"],
+        source: "https://www.who.int/news-room/fact-sheets/detail/hypertension"
+      },
+      {
+        name: "Dengue", icon: "bug", text: "A mosquito-borne viral illness that can affect people across India.", tone: "amber",
+        description: "Most people with dengue have mild or no symptoms, but a small number develop severe dengue. Warning signs may begin after the fever starts to settle.",
+        complications: ["Severe dengue can cause dangerous fluid loss or bleeding", "Severe dengue can lead to shock, organ impairment, and can be fatal"],
+        warningSigns: ["Severe abdominal pain or persistent vomiting", "Bleeding from the nose or gums, or blood in vomit or stool", "Rapid breathing, unusual restlessness, marked weakness, pale or cold skin"],
+        source: "https://www.who.int/news-room/fact-sheets/detail/dengue-and-severe-dengue"
+      },
+      {
+        name: "Tuberculosis", icon: "wind", text: "An infectious disease that most often affects the lungs.", tone: "sky",
+        description: "TB is treatable. When active TB is not diagnosed and treated, it can damage the lungs or affect other parts of the body, and may spread to others.",
+        complications: ["Lung damage and breathing problems", "TB can affect the brain, bones, or other organs", "Untreated active TB can become life-threatening"],
+        warningSigns: ["Coughing up blood", "Severe headache with a stiff neck, confusion, or seizure", "New weakness or loss of movement"],
+        source: "https://www.nhs.uk/conditions/tuberculosis-tb/"
+      },
+      {
+        name: "Common Cold", icon: "thermometer", text: "A common viral infection of the upper respiratory tract.", tone: "teal",
+        description: "Most colds improve on their own. Occasionally, symptoms can be caused by another illness or lead to complications, especially in people with existing health risks.",
+        complications: ["Sinus or ear infections", "A chest infection such as bronchitis or pneumonia", "Worsening of some existing lung conditions"],
+        warningSigns: ["Difficulty breathing or chest pain", "A very high or persistent fever, or symptoms that suddenly worsen", "Signs of dehydration or inability to keep fluids down"],
+        source: "https://www.nhs.uk/conditions/common-cold/"
+      },
+      {
+        name: "Migraine", icon: "brain", text: "A recurring headache disorder that can affect daily activities.", tone: "indigo",
+        description: "Migraine attacks can be very painful and disruptive. A sudden or unusual severe headache can have causes other than migraine and needs urgent assessment.",
+        complications: ["Frequent attacks can significantly disrupt daily life", "An attack lasting longer than 72 hours needs urgent medical assessment", "New neurological symptoms need assessment because they may have causes other than migraine"],
+        warningSigns: ["A sudden, extremely painful headache", "New weakness, trouble speaking, confusion, seizure, or loss of vision", "Aura symptoms lasting longer than an hour or an attack lasting longer than 72 hours"],
+        source: "https://www.nhs.uk/conditions/migraine/"
+      }
+    ];
+    const diseaseToneClasses = {
+      violet: "bg-violet-50 text-violet-700", rose: "bg-rose-50 text-rose-700",
+      amber: "bg-amber-50 text-amber-700", sky: "bg-sky-50 text-sky-700",
+      teal: "bg-teal-50 text-teal-700", indigo: "bg-indigo-50 text-indigo-700"
+    };
+
+    function renderIcons() { if (window.lucide) lucide.createIcons(); }
+    function setError(message) {
+      const el = $("#form-error");
+      el.textContent = message || "";
+      el.classList.toggle("hidden", !message);
+    }
+    function currentText(key) {
+      return defaultUi[key] || key;
+    }
+    function displaySymptom(item) {
+      return item.label;
+    }
+    function displayDisease(name) {
+      return name;
+    }
+    function showToast(message) {
+      $("#toast-message").textContent = message;
+      const toast = $("#toast");
+      toast.classList.remove("opacity-0", "translate-y-3");
+      toast.classList.add("opacity-100", "translate-y-0");
+      window.setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-3");
+        toast.classList.remove("opacity-100", "translate-y-0");
+      }, 2400);
+    }
+    function showWorkspace() {
+      $("#home-view").classList.add("hidden");
+      $("#workspace-view").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      input.focus({ preventScroll: true });
+    }
+    function showHome() {
+      $("#workspace-view").classList.add("hidden");
+      $("#home-view").classList.remove("hidden");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    function renderDiseaseCards(diseases) {
+      const available = new Set(diseases.map(normalized));
+      const matches = featuredDiseases.filter((disease) => available.has(normalized(disease.name)));
+      const root = $("#disease-cards");
+      root.replaceChildren();
+      matches.forEach((disease) => {
+        const card = document.createElement("button");
+        card.type = "button";
+        card.dataset.disease = disease.name;
+        card.setAttribute("aria-haspopup", "dialog");
+        card.setAttribute("aria-label", `${disease.name}: view serious complications and warning signs`);
+        card.className = "card min-h-[145px] w-full p-3.5 text-left transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-teal-500/25";
+        const iconWrap = document.createElement("span");
+        iconWrap.className = `grid h-9 w-9 place-items-center rounded-xl ${diseaseToneClasses[disease.tone]}`;
+        const icon = document.createElement("i");
+        icon.setAttribute("data-lucide", disease.icon);
+        icon.className = "h-4 w-4";
+        iconWrap.append(icon);
+        const heading = document.createElement("h3");
+        heading.className = "mt-3 text-xs font-bold text-slate-800";
+        heading.textContent = disease.name;
+        const description = document.createElement("p");
+        description.className = "mt-1 text-[10px] leading-4 text-slate-500";
+        description.textContent = disease.text;
+        const prompt = document.createElement("span");
+        prompt.className = "mt-2 inline-flex items-center gap-1 text-[9px] font-bold text-rose-700";
+        prompt.textContent = "View warning signs";
+        const promptIcon = document.createElement("i");
+        promptIcon.setAttribute("data-lucide", "arrow-up-right");
+        promptIcon.className = "h-3 w-3";
+        prompt.append(promptIcon);
+        card.append(iconWrap, heading, description, prompt);
+        root.append(card);
+      });
+      $("#model-condition-count").textContent = `${matches.length} common examples · ${diseases.length} conditions in model`;
+      renderIcons();
+    }
+    let lastFocusedElement = null;
+    function openConditionDetails(name, trigger) {
+      const disease = featuredDiseases.find((item) => item.name === name);
+      if (!disease) return;
+      lastFocusedElement = trigger;
+      $("#condition-modal-title").textContent = disease.name;
+      $("#condition-modal-description").textContent = disease.description;
+      $("#condition-modal-icon").className = `grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${diseaseToneClasses[disease.tone]}`;
+      $("#condition-modal-icon").replaceChildren();
+      const icon = document.createElement("i");
+      icon.setAttribute("data-lucide", disease.icon);
+      icon.className = "h-5 w-5";
+      $("#condition-modal-icon").append(icon);
+      const fillList = (selector, items) => {
+        const list = $(selector);
+        list.replaceChildren();
+        items.forEach((item) => {
+          const entry = document.createElement("li");
+          entry.textContent = item;
+          list.append(entry);
+        });
+      };
+      fillList("#condition-complications", disease.complications);
+      fillList("#condition-warning-signs", disease.warningSigns);
+      const source = $("#condition-source");
+      source.href = disease.source;
+      $("#condition-modal").classList.remove("hidden");
+      $("#condition-modal").classList.add("flex");
+      document.body.style.overflow = "hidden";
+      renderIcons();
+      $("#condition-modal-close").focus();
+    }
+    function closeConditionDetails() {
+      const modal = $("#condition-modal");
+      if (modal.classList.contains("hidden")) return;
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      document.body.style.overflow = "";
+      lastFocusedElement?.focus();
+    }
+    async function loadDiseases() {
+      try {
+        const response = await fetch("/api/diseases");
+        if (!response.ok) throw new Error("Could not load model diseases.");
+        const data = await response.json();
+        state.diseases = data.diseases || [];
+        renderDiseaseCards(state.diseases);
+      } catch (error) {
+        $("#model-condition-count").textContent = "Model condition list unavailable";
+      }
+    }
+    function closeDropdown() {
+      dropdown.classList.add("hidden");
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+      state.activeIndex = -1;
+    }
+    function selectSymptom(symptom) {
+      const selectedIndex = state.symptoms.findIndex((item) => item.value === symptom.value);
+      if (selectedIndex === -1) state.symptoms.push(symptom);
+      else state.symptoms.splice(selectedIndex, 1);
+      setError("");
+      renderSelected();
+      renderOptions();
+      input.focus();
+    }
+    function renderSelected() {
+      const root = $("#selected-symptoms");
+      root.replaceChildren();
+      $("#symptom-count").textContent = String(state.symptoms.length);
+      input.placeholder = state.symptoms.length
+        ? `${state.symptoms.length} selected · tap to change`
+        : "Tap to select from the symptom list";
+      $("#clear-button").disabled = state.symptoms.length === 0;
+      if (!state.symptoms.length) {
+        const empty = document.createElement("p");
+        empty.id = "empty-selection";
+        empty.className = "py-2 text-xs text-slate-400";
+        empty.textContent = "Your selected symptoms will appear here.";
+        root.append(empty);
+        return;
+      }
+      state.symptoms.forEach((item) => {
+        const chip = document.createElement("span");
+        chip.className = "inline-flex items-center gap-1.5 rounded-full border border-teal-100 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800";
+        const label = document.createElement("span");
+        label.textContent = displaySymptom(item);
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.setAttribute("aria-label", `Remove ${item.label}`);
+        remove.className = "grid h-4 w-4 place-items-center rounded-full text-teal-700 hover:bg-teal-200";
+        remove.textContent = "×";
+        remove.addEventListener("click", () => {
+          state.symptoms = state.symptoms.filter((current) => current.value !== item.value);
+          renderSelected();
+        });
+        chip.append(label, remove);
+        root.append(chip);
+      });
+    }
+    function renderOptions() {
+      const matches = state.options;
+      dropdown.replaceChildren();
+      state.activeIndex = -1;
+      if (!matches.length) {
+        const empty = document.createElement("div");
+        empty.className = "px-3 py-3 text-xs text-slate-400";
+        empty.textContent = "The model symptom list is unavailable. Please refresh the page and try again.";
+        dropdown.append(empty);
+      } else {
+        matches.forEach((item, index) => {
+          const option = document.createElement("button");
+          option.type = "button";
+          option.id = `symptom-option-${index}`;
+          option.role = "option";
+          const selected = state.symptoms.some((chosen) => chosen.value === item.value);
+          option.setAttribute("aria-selected", String(selected));
+          option.setAttribute("aria-checked", String(selected));
+          option.dataset.active = "false";
+          option.className = "search-option flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-slate-700 transition hover:bg-teal-50 hover:text-teal-800";
+          const checkbox = document.createElement("span");
+          checkbox.className = `grid h-4 w-4 shrink-0 place-items-center rounded border ${selected ? "border-teal-600 bg-teal-600 text-white" : "border-slate-300 bg-white text-transparent"}`;
+          checkbox.setAttribute("aria-hidden", "true");
+          checkbox.textContent = selected ? "✓" : "";
+          const label = document.createElement("span");
+          label.className = "min-w-0 flex-1";
+          label.textContent = displaySymptom(item);
+          const add = document.createElement("span");
+          add.className = "shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-500";
+          add.textContent = currentText(selected ? "sample-selected" : "sample-select");
+          option.append(checkbox, label, add);
+          option.addEventListener("click", (event) => {
+            event.stopPropagation();
+            selectSymptom(item);
+          });
+          dropdown.append(option);
+        });
+      }
+      dropdown.classList.remove("hidden");
+      input.setAttribute("aria-expanded", "true");
+    }
+    function activateOption(next) {
+      const options = [...dropdown.querySelectorAll('[role="option"]')];
+      if (!options.length) return;
+      state.activeIndex = (next + options.length) % options.length;
+      options.forEach((option, index) => {
+        option.dataset.active = String(index === state.activeIndex);
+        if (index === state.activeIndex) option.scrollIntoView({ block: "nearest" });
+      });
+      input.setAttribute("aria-activedescendant", options[state.activeIndex].id);
+    }
+    function fuzzyPresetMatches(preset) {
+      const names = state.options.map((item) => ({ item, name: normalized(item.label) }));
+      const find = (terms) => names.find(({ name }) => terms.some((term) => name === term))?.item
+        || names.find(({ name }) => terms.some((term) => name.includes(term)))?.item;
+      const groups = {
+        "Skin Rash & Itching": [["itching"], ["skin rash", "rash"]],
+        "Fever & Chills": [["fever"], ["chill", "shiver"]],
+        "Sneezing & Cold": [["sneez"], ["runny nose", "nasal congestion"]],
+        "Headache & Nausea": [["headache"], ["nausea", "vomit", "queasy"]]
+      };
+      return (groups[preset] || []).map(find).filter(Boolean);
+    }
+    function setLoading(loading) {
+      state.isLoading = loading;
+      $("#analyze-button").disabled = loading;
+      $("#analyze-label").textContent = loading ? currentText("analyzing") : currentText("analyze");
+      $("#analyze-icon").setAttribute("data-lucide", loading ? "loader-circle" : "sparkles");
+      $("#analyze-icon").classList.toggle("animate-spin", loading);
+      $("#engine-status").textContent = loading ? "Analyzing securely" : "AI Engine Ready";
+      $("#welcome-state").classList.toggle("hidden", loading || Boolean(state.prediction));
+      $("#loading-state").classList.toggle("hidden", !loading);
+      renderIcons();
+    }
+    function setTier(tier, probability) {
+      const colors = { High: ["#10b981", "bg-emerald-50 text-emerald-700"], Moderate: ["#f59e0b", "bg-amber-50 text-amber-700"], Low: ["#f43f5e", "bg-rose-50 text-rose-700"] };
+      const [color, classNames] = colors[tier] || colors.Low;
+      const ring = $("#confidence-ring");
+      ring.style.stroke = color;
+      ring.style.strokeDashoffset = String(307.876 * (1 - Math.max(0, Math.min(1, probability))));
+      const pill = $("#confidence-tier");
+      pill.className = `mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold ${classNames}`;
+      $("#confidence-tier-label").textContent = currentText(`confidence-${tier.toLowerCase()}`);
+    }
+    function renderBars(predictions) {
+      const root = $("#prediction-bars");
+      root.replaceChildren();
+      predictions.forEach((prediction, index) => {
+        const row = document.createElement("div");
+        const top = document.createElement("div");
+        top.className = "mb-2 flex items-center justify-between gap-3";
+        const name = document.createElement("span");
+        name.className = `truncate text-xs ${index === 0 ? "font-bold text-slate-800" : "font-medium text-slate-600"}`;
+        name.textContent = displayDisease(prediction.disease);
+        const pct = document.createElement("span");
+        pct.className = "shrink-0 text-xs font-bold tabular-nums text-slate-700";
+        pct.textContent = `${(prediction.probability * 100).toFixed(1)}%`;
+        top.append(name, pct);
+        const track = document.createElement("div");
+        track.className = "h-2 overflow-hidden rounded-full bg-slate-100";
+        const fill = document.createElement("div");
+        fill.className = `h-full rounded-full transition-all duration-1000 ${index === 0 ? "bg-gradient-to-r from-teal-500 to-cyan-500" : "bg-slate-300"}`;
+        fill.style.width = "0%";
+        track.append(fill);
+        row.append(top, track);
+        root.append(row);
+        requestAnimationFrame(() => { fill.style.width = `${Math.max(1, prediction.probability * 100)}%`; });
+      });
+    }
+    function escapeHTML(value) {
+      return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+    }
+    function renderMarkdownBullets(markdown) {
+      const safe = escapeHTML(markdown);
+      const lines = safe.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      let html = "";
+      let inList = false;
+      for (const line of lines) {
+        if (/^[-*]\s+/.test(line)) {
+          if (!inList) { html += "<ul>"; inList = true; }
+          const text = line.replace(/^[-*]\s+/, "").replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>");
+          html += `<li>${text}</li>`;
+        } else {
+          if (inList) { html += "</ul>"; inList = false; }
+          html += `<p>${line.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/\*(.+?)\*/g, "<em>$1</em>")}</p>`;
+        }
+      }
+      if (inList) html += "</ul>";
+      return html || "<p>No advisory text was provided.</p>";
+    }
+    function parseAdvice(markdown) {
+      const sections = [];
+      let current = null;
+      for (const line of markdown.split(/\r?\n/)) {
+        const clean = line.trim().replace(/^#+\s*/, "").replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "").trim();
+        const found = headingDefinitions.find((definition) => definition.match.test(clean));
+        if (found) {
+          current = { ...found, title: currentText(found.key), body: [] };
+          sections.push(current);
+        } else if (current) current.body.push(line);
+      }
+      return sections.length ? sections : [{ ...headingDefinitions[0], body: [markdown] }];
+    }
+    function renderAdvice(markdown) {
+      const root = $("#advisor-cards");
+      root.replaceChildren();
+      const sections = parseAdvice(markdown);
+      sections.forEach((section) => {
+        const article = document.createElement("article");
+        article.className = `advisor-card soft-card p-4 ${toneClasses[section.tone].split(" ")[0]}`;
+        const heading = document.createElement("div");
+        heading.className = "mb-2.5 flex items-center gap-2";
+        const iconWrap = document.createElement("span");
+        iconWrap.className = `grid h-7 w-7 place-items-center rounded-lg ${toneClasses[section.tone]}`;
+        const icon = document.createElement("i");
+        icon.setAttribute("data-lucide", section.icon);
+        icon.className = "h-4 w-4";
+        iconWrap.append(icon);
+        const title = document.createElement("h3");
+        title.className = "text-xs font-bold text-slate-800";
+        title.textContent = section.title;
+        heading.append(iconWrap, title);
+        const content = document.createElement("div");
+        content.className = "advisor-content text-[11px]";
+        content.innerHTML = renderMarkdownBullets(section.body.join("\n"));
+        article.append(heading, content);
+        root.append(article);
+      });
+      const helpline = /eSanjeevani|\b104\b/i.test(markdown);
+      $("#helpline-callout").classList.toggle("hidden", !helpline);
+      renderIcons();
+    }
+    function showResults(data) {
+      state.prediction = data;
+      state.advice = data.ai_advice;
+      $("#welcome-state").classList.add("hidden");
+      $("#loading-state").classList.add("hidden");
+      $("#result-content").classList.remove("hidden");
+      $("#result-content").classList.add("fade-in");
+      $("#disease-name").textContent = displayDisease(data.predicted_disease);
+      $("#confidence-value").textContent = `${(data.probability * 100).toFixed(1)}%`;
+      setTier(data.confidence_level, data.probability);
+      renderBars(data.top_predictions);
+      renderAdvice(data.ai_advice);
+      $("#nav-report").disabled = false;
+      $("#nav-report").classList.remove("text-slate-300");
+      $("#nav-report").classList.add("text-teal-700");
+      renderIcons();
+    }
+    async function analyze() {
+      if (!state.symptoms.length) {
+        setError("Please select at least one symptom from the list to continue.");
+        input.focus();
+        if (dropdown.classList.contains("hidden")) renderOptions();
+        return;
+      }
+      setError("");
+      state.prediction = null;
+      $("#result-content").classList.add("hidden");
+      setLoading(true);
+      try {
+        const response = await fetch("/api/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ symptoms: state.symptoms.map((item) => item.value) })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.detail || "The analysis could not be completed.");
+        showResults(data);
+      } catch (error) {
+        $("#welcome-state").classList.remove("hidden");
+        setError(error instanceof TypeError ? "Unable to reach the server. Check your connection and try again." : error.message);
+      } finally {
+        setLoading(false);
+        $("#engine-status").textContent = "AI Engine Ready";
+      }
+    }
+    function copySummary() {
+      const data = state.prediction;
+      if (!data) return;
+      const summary = [
+        "MediSense AI — Preliminary Symptom Overview",
+        `Selected symptoms: ${state.symptoms.map(displaySymptom).join(", ")}`,
+        `Model estimate: ${displayDisease(data.predicted_disease)} (${(data.probability * 100).toFixed(1)}%; ${data.confidence_level})`,
+        "",
+        "AI wellness advisory:",
+        data.ai_advice,
+        "",
+        "Disclaimer: AI-assisted preliminary information only. Not a medical diagnosis or substitute for professional care."
+      ].join("\n");
+      navigator.clipboard.writeText(summary).then(() => showToast("Clinical summary copied")).catch(() => {
+        const textArea = document.createElement("textarea");
+        textArea.value = summary;
+        textArea.style.position = "fixed";
+        textArea.style.opacity = "0";
+        document.body.append(textArea);
+        textArea.select();
+        const copied = document.execCommand("copy");
+        textArea.remove();
+        showToast(copied ? "Clinical summary copied" : "Unable to copy summary");
+      });
+    }
+    function downloadPdfReport() {
+      if (!state.prediction) return;
+      const printable = (text) => String(text)
+        .replace(/\p{Extended_Pictographic}/gu, "")
+        .replace(/^#{1,6}\s*/gm, "")
+        .replace(/^\s*[-*]\s+/gm, "- ")
+        .replace(/\*\*(.+?)\*\*/g, "$1")
+        .replace(/\*(.+?)\*/g, "$1")
+        .normalize("NFKD")
+        .replace(/[^\x20-\x7E\n]/g, "");
+      const pages = [];
+      let commands = [];
+      let y = 748;
+      const addPage = () => {
+        if (commands.length) pages.push(commands.join("\n"));
+        commands = [
+          "0.05 0.58 0.53 rg",
+          "50 776 495 42 re f",
+          "1 1 1 rg",
+          "BT /F2 17 Tf 58 800 Td (MediSense AI) Tj ET",
+          "BT /F1 9 Tf 58 786 Td (Preliminary symptom overview | India) Tj ET"
+        ];
+        y = 750;
+      };
+      const writeLine = (text, bold = false) => {
+        const words = printable(text).trim().split(/\s+/).filter(Boolean);
+        const lines = [];
+        let line = "";
+        for (const word of words) {
+          const parts = word.length > 94 ? word.match(/.{1,94}/g) : [word];
+          for (const part of parts) {
+            if (line && `${line} ${part}`.length > 94) {
+              lines.push(line);
+              line = part;
+            } else line = line ? `${line} ${part}` : part;
+          }
+        }
+        if (line) lines.push(line);
+        if (!lines.length) lines.push("");
+        for (const part of lines) {
+          if (y < 62) addPage();
+          const escaped = part.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+          commands.push(
+            `${bold ? "0.05 0.46 0.43 rg BT /F2 11 Tf" : "0.2 0.25 0.32 rg BT /F1 10 Tf"} 50 ${y} Td (${escaped}) Tj ET`
+          );
+          y -= bold ? 20 : 15;
+        }
+      };
+      const heading = (text) => {
+        if (y < 75) addPage();
+        y -= 3;
+        writeLine(text, true);
+        y -= 1;
+      };
+      const paragraph = (text) => {
+        String(text).split(/\r?\n/).forEach((line) => writeLine(line));
+        y -= 3;
+      };
+
+      addPage();
+      heading("Your check-in");
+      paragraph(`Generated: ${new Date().toLocaleString("en-IN")}`);
+      paragraph(`Symptoms reported: ${state.symptoms.map(displaySymptom).join(", ")}`);
+      heading("Model estimate (not a diagnosis)");
+      paragraph(`${displayDisease(state.prediction.predicted_disease)} - ${(state.prediction.probability * 100).toFixed(1)}% model probability (${state.prediction.confidence_level} confidence tier).`);
+      heading("Other model estimates");
+      state.prediction.top_predictions.forEach((prediction, index) => {
+        paragraph(`${index + 1}. ${displayDisease(prediction.disease)} - ${(prediction.probability * 100).toFixed(1)}%`);
+      });
+      heading("AI wellness advisory");
+      parseAdvice(state.advice).forEach((section) => {
+        heading(section.title);
+        paragraph(section.body.join("\n").trim() || "No additional guidance provided.");
+      });
+      heading("Important health information");
+      paragraph("This AI-assisted report is for general informational purposes only. It is not a diagnosis and does not replace professional medical advice, examination, or treatment. Seek urgent care for severe or rapidly worsening symptoms. Share this report with a qualified healthcare professional if helpful.");
+      pages.push(commands.join("\n"));
+
+      const totalPages = pages.length;
+      const objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        `<< /Type /Pages /Kids [${pages.map((_, index) => `${5 + index * 2} 0 R`).join(" ")}] /Count ${totalPages} >>`,
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>"
+      ];
+      pages.forEach((page, index) => {
+        const pageNumber = index + 1;
+        const footerY = 30;
+        const content = `${page}\n0.39 0.45 0.55 rg BT /F1 8 Tf 50 ${footerY} Td (AI-assisted information only - consult a qualified healthcare professional.) Tj ET\n0.39 0.45 0.55 rg BT /F1 8 Tf 520 ${footerY} Td (${pageNumber} / ${totalPages}) Tj ET`;
+        objects.push(
+          `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${6 + index * 2} 0 R >>`,
+          `<< /Length ${content.length} >>\nstream\n${content}\nendstream`
+        );
+      });
+      let pdf = "%PDF-1.4\n";
+      const offsets = [0];
+      objects.forEach((object, index) => {
+        offsets.push(pdf.length);
+        pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+      });
+      const xrefOffset = pdf.length;
+      pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+      offsets.slice(1).forEach((offset) => {
+        pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
+      });
+      pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+      const blob = new Blob([pdf], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `medisense-health-report-${new Date().toISOString().slice(0, 10)}.pdf`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast("Your PDF report is downloading");
+    }
+    async function loadSymptoms() {
+      try {
+        const response = await fetch("/api/symptoms");
+        if (!response.ok) throw new Error("Could not load symptoms.");
+        const data = await response.json();
+        state.options = data.symptoms || [];
+        $("#engine-status").textContent = "AI Engine Ready";
+      } catch (error) {
+        $("#engine-status").textContent = "Engine unavailable";
+        $("#form-error").textContent = "The symptom list could not be loaded. Refresh the page or check the server.";
+        $("#form-error").classList.remove("hidden");
+      }
+    }
+    input.addEventListener("focus", renderOptions);
+    input.addEventListener("click", renderOptions);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" && dropdown.classList.contains("hidden")) {
+        event.preventDefault();
+        renderOptions();
+        activateOption(0);
+      }
+      else if (event.key === "ArrowDown" && !dropdown.classList.contains("hidden")) { event.preventDefault(); activateOption(state.activeIndex + 1); }
+      else if (event.key === "ArrowUp" && !dropdown.classList.contains("hidden")) { event.preventDefault(); activateOption(state.activeIndex - 1); }
+      else if (event.key === "Enter" && dropdown.classList.contains("hidden")) {
+        event.preventDefault();
+        renderOptions();
+      }
+      else if (event.key === "Enter" && !dropdown.classList.contains("hidden")) {
+        event.preventDefault();
+        const active = dropdown.querySelector('[data-active="true"]');
+        if (active) {
+          active.click();
+        } else {
+          activateOption(0);
+        }
+      } else if (event.key === "Escape") closeDropdown();
+    });
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest("#symptom-options") && !event.target.closest("#symptom-search")) closeDropdown();
+    });
+    $("#clear-button").addEventListener("click", () => {
+      state.symptoms = [];
+      renderSelected();
+      if (!dropdown.classList.contains("hidden")) renderOptions();
+      setError("");
+    });
+    $("#analyze-button").addEventListener("click", analyze);
+    $("#copy-button").addEventListener("click", copySummary);
+    $("#print-button").addEventListener("click", () => window.print());
+    $("#download-button").addEventListener("click", downloadPdfReport);
+    $("#start-check").addEventListener("click", showWorkspace);
+    $("#back-home").addEventListener("click", showHome);
+    $("#nav-home").addEventListener("click", showHome);
+    $("#nav-check").addEventListener("click", showWorkspace);
+    $("#nav-report").addEventListener("click", () => {
+      if (!state.prediction) return;
+      showWorkspace();
+      window.setTimeout(() => $("#result-content").scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+    });
+    $("#disease-cards").addEventListener("click", (event) => {
+      const card = event.target.closest("button[data-disease]");
+      if (card) openConditionDetails(card.dataset.disease, card);
+    });
+    $("#condition-modal-close").addEventListener("click", closeConditionDetails);
+    $("#condition-modal").addEventListener("click", (event) => {
+      if (event.target === $("#condition-modal")) closeConditionDetails();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeConditionDetails();
+    });
+    $("#presets").addEventListener("click", (event) => {
+      const button = event.target.closest("[data-preset]");
+      if (!button) return;
+      const matches = fuzzyPresetMatches(button.dataset.preset);
+      const note = $("#preset-note");
+      if (!matches.length) {
+        note.textContent = "We couldn’t find matching symptoms in the model’s symptom list. Please search and select symptoms manually.";
+        note.classList.remove("hidden");
+        return;
+      }
+      matches.forEach((item) => { if (!state.symptoms.some((selected) => selected.value === item.value)) state.symptoms.push(item); });
+      renderSelected();
+      setError("");
+      note.classList.add("hidden");
+    });
+    loadSymptoms();
+    loadDiseases();
+    renderIcons();
+  </script>
+</body>
+</html>
