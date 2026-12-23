@@ -305,7 +305,141 @@
     .preset-chip:hover{border-color:#99f6e4;background:#f0fdfa;color:#0f766e;transform:translateY(-1px)}
   </style>
   <script>
-    const state = { symptoms: [], options: [], optionsStatus: "loading", symptomsRequest: null, diseases: [], activeIndex: -1, advice: "", prediction: null, isLoading: false };
+    // Copy of the model symptom list. It shows at once, even while the free API server sleeps.
+    const bundledSymptoms = [
+      { value: "abdominal pain", label: "Abdominal Pain" },
+      { value: "abnormal menstruation", label: "Abnormal Menstruation" },
+      { value: "acidity", label: "Acidity" },
+      { value: "acute liver failure", label: "Acute Liver Failure" },
+      { value: "altered sensorium", label: "Altered Sensorium" },
+      { value: "anxiety", label: "Anxiety" },
+      { value: "back pain", label: "Back Pain" },
+      { value: "belly pain", label: "Belly Pain" },
+      { value: "blackheads", label: "Blackheads" },
+      { value: "bladder discomfort", label: "Bladder Discomfort" },
+      { value: "blister", label: "Blister" },
+      { value: "blood in sputum", label: "Blood In Sputum" },
+      { value: "bloody stool", label: "Bloody Stool" },
+      { value: "blurred and distorted vision", label: "Blurred And Distorted Vision" },
+      { value: "breathlessness", label: "Breathlessness" },
+      { value: "brittle nails", label: "Brittle Nails" },
+      { value: "bruising", label: "Bruising" },
+      { value: "burning micturition", label: "Burning Micturition" },
+      { value: "chest pain", label: "Chest Pain" },
+      { value: "chills", label: "Chills" },
+      { value: "cold hands and feets", label: "Cold Hands And Feets" },
+      { value: "coma", label: "Coma" },
+      { value: "congestion", label: "Congestion" },
+      { value: "constipation", label: "Constipation" },
+      { value: "continuous feel of urine", label: "Continuous Feel Of Urine" },
+      { value: "continuous sneezing", label: "Continuous Sneezing" },
+      { value: "cough", label: "Cough" },
+      { value: "cramps", label: "Cramps" },
+      { value: "dark urine", label: "Dark Urine" },
+      { value: "dehydration", label: "Dehydration" },
+      { value: "depression", label: "Depression" },
+      { value: "diarrhoea", label: "Diarrhoea" },
+      { value: "dischromic  patches", label: "Dischromic  Patches" },
+      { value: "distention of abdomen", label: "Distention Of Abdomen" },
+      { value: "dizziness", label: "Dizziness" },
+      { value: "drying and tingling lips", label: "Drying And Tingling Lips" },
+      { value: "enlarged thyroid", label: "Enlarged Thyroid" },
+      { value: "excessive hunger", label: "Excessive Hunger" },
+      { value: "extra marital contacts", label: "Extra Marital Contacts" },
+      { value: "family history", label: "Family History" },
+      { value: "fast heart rate", label: "Fast Heart Rate" },
+      { value: "fatigue", label: "Fatigue" },
+      { value: "fluid overload", label: "Fluid Overload" },
+      { value: "foul smell of urine", label: "Foul Smell Of Urine" },
+      { value: "headache", label: "Headache" },
+      { value: "high fever", label: "High Fever" },
+      { value: "hip joint pain", label: "Hip Joint Pain" },
+      { value: "history of alcohol consumption", label: "History Of Alcohol Consumption" },
+      { value: "increased appetite", label: "Increased Appetite" },
+      { value: "indigestion", label: "Indigestion" },
+      { value: "inflammatory nails", label: "Inflammatory Nails" },
+      { value: "internal itching", label: "Internal Itching" },
+      { value: "irregular sugar level", label: "Irregular Sugar Level" },
+      { value: "irritability", label: "Irritability" },
+      { value: "irritation in anus", label: "Irritation In Anus" },
+      { value: "itching", label: "Itching" },
+      { value: "joint pain", label: "Joint Pain" },
+      { value: "knee pain", label: "Knee Pain" },
+      { value: "lack of concentration", label: "Lack Of Concentration" },
+      { value: "lethargy", label: "Lethargy" },
+      { value: "loss of appetite", label: "Loss Of Appetite" },
+      { value: "loss of balance", label: "Loss Of Balance" },
+      { value: "loss of smell", label: "Loss Of Smell" },
+      { value: "malaise", label: "Malaise" },
+      { value: "mild fever", label: "Mild Fever" },
+      { value: "mood swings", label: "Mood Swings" },
+      { value: "movement stiffness", label: "Movement Stiffness" },
+      { value: "mucoid sputum", label: "Mucoid Sputum" },
+      { value: "muscle pain", label: "Muscle Pain" },
+      { value: "muscle wasting", label: "Muscle Wasting" },
+      { value: "muscle weakness", label: "Muscle Weakness" },
+      { value: "nausea", label: "Nausea" },
+      { value: "neck pain", label: "Neck Pain" },
+      { value: "nodal skin eruptions", label: "Nodal Skin Eruptions" },
+      { value: "obesity", label: "Obesity" },
+      { value: "pain behind the eyes", label: "Pain Behind The Eyes" },
+      { value: "pain during bowel movements", label: "Pain During Bowel Movements" },
+      { value: "pain in anal region", label: "Pain In Anal Region" },
+      { value: "painful walking", label: "Painful Walking" },
+      { value: "palpitations", label: "Palpitations" },
+      { value: "passage of gases", label: "Passage Of Gases" },
+      { value: "patches in throat", label: "Patches In Throat" },
+      { value: "phlegm", label: "Phlegm" },
+      { value: "polyuria", label: "Polyuria" },
+      { value: "prominent veins on calf", label: "Prominent Veins On Calf" },
+      { value: "puffy face and eyes", label: "Puffy Face And Eyes" },
+      { value: "pus filled pimples", label: "Pus Filled Pimples" },
+      { value: "receiving blood transfusion", label: "Receiving Blood Transfusion" },
+      { value: "receiving unsterile injections", label: "Receiving Unsterile Injections" },
+      { value: "red sore around nose", label: "Red Sore Around Nose" },
+      { value: "red spots over body", label: "Red Spots Over Body" },
+      { value: "redness of eyes", label: "Redness Of Eyes" },
+      { value: "restlessness", label: "Restlessness" },
+      { value: "runny nose", label: "Runny Nose" },
+      { value: "rusty sputum", label: "Rusty Sputum" },
+      { value: "scurring", label: "Scurring" },
+      { value: "shivering", label: "Shivering" },
+      { value: "silver like dusting", label: "Silver Like Dusting" },
+      { value: "sinus pressure", label: "Sinus Pressure" },
+      { value: "skin peeling", label: "Skin Peeling" },
+      { value: "skin rash", label: "Skin Rash" },
+      { value: "slurred speech", label: "Slurred Speech" },
+      { value: "small dents in nails", label: "Small Dents In Nails" },
+      { value: "spinning movements", label: "Spinning Movements" },
+      { value: "spotting  urination", label: "Spotting  Urination" },
+      { value: "stiff neck", label: "Stiff Neck" },
+      { value: "stomach bleeding", label: "Stomach Bleeding" },
+      { value: "stomach pain", label: "Stomach Pain" },
+      { value: "sunken eyes", label: "Sunken Eyes" },
+      { value: "sweating", label: "Sweating" },
+      { value: "swelled lymph nodes", label: "Swelled Lymph Nodes" },
+      { value: "swelling joints", label: "Swelling Joints" },
+      { value: "swelling of stomach", label: "Swelling Of Stomach" },
+      { value: "swollen blood vessels", label: "Swollen Blood Vessels" },
+      { value: "swollen extremeties", label: "Swollen Extremeties" },
+      { value: "swollen legs", label: "Swollen Legs" },
+      { value: "throat irritation", label: "Throat Irritation" },
+      { value: "toxic look (typhos)", label: "Toxic Look (Typhos)" },
+      { value: "ulcers on tongue", label: "Ulcers On Tongue" },
+      { value: "unsteadiness", label: "Unsteadiness" },
+      { value: "visual disturbances", label: "Visual Disturbances" },
+      { value: "vomiting", label: "Vomiting" },
+      { value: "watering from eyes", label: "Watering From Eyes" },
+      { value: "weakness in limbs", label: "Weakness In Limbs" },
+      { value: "weakness of one body side", label: "Weakness Of One Body Side" },
+      { value: "weight gain", label: "Weight Gain" },
+      { value: "weight loss", label: "Weight Loss" },
+      { value: "yellow crust ooze", label: "Yellow Crust Ooze" },
+      { value: "yellow urine", label: "Yellow Urine" },
+      { value: "yellowing of eyes", label: "Yellowing Of Eyes" },
+      { value: "yellowish skin", label: "Yellowish Skin" }
+    ];
+    const state = { symptoms: [], options: bundledSymptoms, optionsStatus: "ready", apiAwake: false, symptomsRequest: null, diseases: [], activeIndex: -1, advice: "", prediction: null, isLoading: false };
     const $ = (selector) => document.querySelector(selector);
     const input = $("#symptom-search");
     const dropdown = $("#symptom-options");
@@ -382,6 +516,9 @@
       const el = $("#form-error");
       el.textContent = message || "";
       el.classList.toggle("hidden", !message);
+    }
+    function idleEngineLabel() {
+      return state.apiAwake ? "AI Engine Ready" : "AI engine is waking up";
     }
     function currentText(key) {
       return defaultUi[key] || key;
@@ -659,7 +796,7 @@
       $("#analyze-label").textContent = loading ? currentText("analyzing") : currentText("analyze");
       $("#analyze-icon").setAttribute("data-lucide", loading ? "loader-circle" : "sparkles");
       $("#analyze-icon").classList.toggle("animate-spin", loading);
-      $("#engine-status").textContent = loading ? "Analyzing securely" : (state.optionsStatus === "ready" ? "AI Engine Ready" : "Connecting to AI engine…");
+      $("#engine-status").textContent = loading ? "Analyzing securely" : idleEngineLabel();
       $("#welcome-state").classList.toggle("hidden", loading || Boolean(state.prediction));
       $("#loading-state").classList.toggle("hidden", !loading);
       renderIcons();
@@ -763,6 +900,7 @@
       renderIcons();
     }
     function showResults(data) {
+      state.apiAwake = true;
       state.prediction = data;
       state.advice = data.ai_advice;
       $("#welcome-state").classList.add("hidden");
@@ -804,7 +942,7 @@
         setError(error instanceof TypeError ? "Unable to reach the server. Check your connection and try again." : error.message);
       } finally {
         setLoading(false);
-        $("#engine-status").textContent = state.optionsStatus === "ready" ? "AI Engine Ready" : "Engine unavailable";
+        $("#engine-status").textContent = idleEngineLabel();
       }
     }
     function copySummary() {
@@ -951,10 +1089,7 @@
     }
     function loadSymptoms() {
       if (state.symptomsRequest) return state.symptomsRequest;
-      state.optionsStatus = "loading";
       $("#engine-status").textContent = "Connecting to AI engine…";
-      setError("");
-      if (!dropdown.classList.contains("hidden")) renderOptions();
       state.symptomsRequest = (async () => {
         try {
           const response = await fetchWithRetry("/api/symptoms");
@@ -963,13 +1098,17 @@
           if (!options.length) throw new Error("The server returned an empty symptom list.");
           state.options = options;
           state.optionsStatus = "ready";
+          state.apiAwake = true;
           $("#engine-status").textContent = "AI Engine Ready";
           setError("");
           if (!dropdown.classList.contains("hidden")) renderOptions();
         } catch (error) {
-          state.optionsStatus = "error";
-          $("#engine-status").textContent = "Engine unavailable";
-          setError("The symptom list could not be loaded. Check your connection, then tap Retry in the symptom list.");
+          // Keep showing the bundled list while the free server sleeps.
+          state.optionsStatus = state.options.length ? "ready" : "error";
+          $("#engine-status").textContent = idleEngineLabel();
+          if (!state.options.length) {
+            setError("The symptom list could not be loaded. Check your connection, then tap Retry in the symptom list.");
+          }
           if (!dropdown.classList.contains("hidden")) renderOptions();
         } finally {
           state.symptomsRequest = null;
