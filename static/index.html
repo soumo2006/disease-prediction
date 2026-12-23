@@ -58,7 +58,7 @@
       </div>
       <div class="status-area flex flex-wrap items-center gap-2">
         <div class="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-white/80 px-3 py-2 text-xs font-semibold text-emerald-800 shadow-sm">
-          <span class="pulse-dot h-2 w-2 rounded-full bg-emerald-500"></span><span id="engine-status">AI Engine Ready</span>
+          <span class="pulse-dot h-2 w-2 rounded-full bg-emerald-500"></span><span id="engine-status">Connecting…</span>
         </div>
         <div class="inline-flex items-center gap-1.5 rounded-full border border-sky-100 bg-sky-50/80 px-3 py-2 text-xs font-medium text-sky-800">
           <i data-lucide="info" class="h-3.5 w-3.5"></i><span data-i18n="non-clinical">Non-Clinical Guidance</span>
@@ -305,7 +305,7 @@
     .preset-chip:hover{border-color:#99f6e4;background:#f0fdfa;color:#0f766e;transform:translateY(-1px)}
   </style>
   <script>
-    const state = { symptoms: [], options: [], diseases: [], activeIndex: -1, advice: "", prediction: null, isLoading: false };
+    const state = { symptoms: [], options: [], optionsStatus: "loading", symptomsRequest: null, diseases: [], activeIndex: -1, advice: "", prediction: null, isLoading: false };
     const $ = (selector) => document.querySelector(selector);
     const input = $("#symptom-search");
     const dropdown = $("#symptom-options");
@@ -490,10 +490,32 @@
       document.body.style.overflow = "";
       lastFocusedElement?.focus();
     }
+    const sleep = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+    // The free API server sleeps when idle and can take up to a minute to wake.
+    // Keep trying, with a timeout per attempt, for about 90 seconds in total.
+    async function fetchWithRetry(path, options = {}) {
+      const deadline = Date.now() + 95000;
+      let lastError;
+      for (let attempt = 1; ; attempt += 1) {
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => controller.abort(), 25000);
+        try {
+          const response = await fetch(apiUrl(path), { ...options, signal: controller.signal });
+          window.clearTimeout(timer);
+          if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
+          return response;
+        } catch (error) {
+          window.clearTimeout(timer);
+          lastError = error;
+          if (Date.now() + 3000 >= deadline) break;
+          await sleep(attempt < 3 ? 2000 : 4000);
+        }
+      }
+      throw lastError;
+    }
     async function loadDiseases() {
       try {
-        const response = await fetch(apiUrl("/api/diseases"));
-        if (!response.ok) throw new Error("Could not load model diseases.");
+        const response = await fetchWithRetry("/api/diseases");
         const data = await response.json();
         state.diseases = data.diseases || [];
         renderDiseaseCards(state.diseases);
@@ -550,15 +572,33 @@
         root.append(chip);
       });
     }
+    function dropdownMessage(message, actionLabel) {
+      const box = document.createElement("div");
+      box.className = "flex items-center justify-between gap-3 px-3 py-3 text-xs text-slate-500";
+      const text = document.createElement("span");
+      text.textContent = message;
+      box.append(text);
+      if (actionLabel) {
+        const action = document.createElement("button");
+        action.type = "button";
+        action.className = "shrink-0 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-[11px] font-semibold text-teal-700 transition hover:bg-teal-100";
+        action.textContent = actionLabel;
+        action.addEventListener("click", (event) => {
+          event.stopPropagation();
+          loadSymptoms();
+        });
+        box.append(action);
+      }
+      return box;
+    }
     function renderOptions() {
       const matches = state.options;
       dropdown.replaceChildren();
       state.activeIndex = -1;
-      if (!matches.length) {
-        const empty = document.createElement("div");
-        empty.className = "px-3 py-3 text-xs text-slate-400";
-        empty.textContent = "The model symptom list is unavailable. Please refresh the page and try again.";
-        dropdown.append(empty);
+      if (state.optionsStatus === "loading") {
+        dropdown.append(dropdownMessage("Loading the symptom list… The free server can take up to a minute to wake."));
+      } else if (!matches.length) {
+        dropdown.append(dropdownMessage("The symptom list could not be loaded. Check your connection and try again.", "Retry"));
       } else {
         matches.forEach((item, index) => {
           const option = document.createElement("button");
@@ -619,7 +659,7 @@
       $("#analyze-label").textContent = loading ? currentText("analyzing") : currentText("analyze");
       $("#analyze-icon").setAttribute("data-lucide", loading ? "loader-circle" : "sparkles");
       $("#analyze-icon").classList.toggle("animate-spin", loading);
-      $("#engine-status").textContent = loading ? "Analyzing securely" : "AI Engine Ready";
+      $("#engine-status").textContent = loading ? "Analyzing securely" : (state.optionsStatus === "ready" ? "AI Engine Ready" : "Connecting to AI engine…");
       $("#welcome-state").classList.toggle("hidden", loading || Boolean(state.prediction));
       $("#loading-state").classList.toggle("hidden", !loading);
       renderIcons();
@@ -764,7 +804,7 @@
         setError(error instanceof TypeError ? "Unable to reach the server. Check your connection and try again." : error.message);
       } finally {
         setLoading(false);
-        $("#engine-status").textContent = "AI Engine Ready";
+        $("#engine-status").textContent = state.optionsStatus === "ready" ? "AI Engine Ready" : "Engine unavailable";
       }
     }
     function copySummary() {
@@ -909,18 +949,33 @@
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast("Your PDF report is downloading");
     }
-    async function loadSymptoms() {
-      try {
-        const response = await fetch(apiUrl("/api/symptoms"));
-        if (!response.ok) throw new Error("Could not load symptoms.");
-        const data = await response.json();
-        state.options = data.symptoms || [];
-        $("#engine-status").textContent = "AI Engine Ready";
-      } catch (error) {
-        $("#engine-status").textContent = "Engine unavailable";
-        $("#form-error").textContent = "The symptom list could not be loaded. Refresh the page or check the server.";
-        $("#form-error").classList.remove("hidden");
-      }
+    function loadSymptoms() {
+      if (state.symptomsRequest) return state.symptomsRequest;
+      state.optionsStatus = "loading";
+      $("#engine-status").textContent = "Connecting to AI engine…";
+      setError("");
+      if (!dropdown.classList.contains("hidden")) renderOptions();
+      state.symptomsRequest = (async () => {
+        try {
+          const response = await fetchWithRetry("/api/symptoms");
+          const data = await response.json();
+          const options = Array.isArray(data.symptoms) ? data.symptoms : [];
+          if (!options.length) throw new Error("The server returned an empty symptom list.");
+          state.options = options;
+          state.optionsStatus = "ready";
+          $("#engine-status").textContent = "AI Engine Ready";
+          setError("");
+          if (!dropdown.classList.contains("hidden")) renderOptions();
+        } catch (error) {
+          state.optionsStatus = "error";
+          $("#engine-status").textContent = "Engine unavailable";
+          setError("The symptom list could not be loaded. Check your connection, then tap Retry in the symptom list.");
+          if (!dropdown.classList.contains("hidden")) renderOptions();
+        } finally {
+          state.symptomsRequest = null;
+        }
+      })();
+      return state.symptomsRequest;
     }
     input.addEventListener("focus", renderOptions);
     input.addEventListener("click", renderOptions);
@@ -979,11 +1034,18 @@
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") closeConditionDetails();
     });
-    $("#presets").addEventListener("click", (event) => {
+          $("#presets").addEventListener("click", (event) => {
       const button = event.target.closest("[data-preset]");
       if (!button) return;
-      const matches = fuzzyPresetMatches(button.dataset.preset);
       const note = $("#preset-note");
+      if (state.optionsStatus !== "ready") {
+        note.textContent = state.optionsStatus === "loading"
+          ? "The symptom list is still loading. Please try again in a moment."
+          : "The symptom list is not loaded yet. Tap Retry in the symptom list, then try this sample again.";
+        note.classList.remove("hidden");
+        return;
+      }
+      const matches = fuzzyPresetMatches(button.dataset.preset);
       if (!matches.length) {
         note.textContent = "We couldn’t find matching symptoms in the model’s symptom list. Please search and select symptoms manually.";
         note.classList.remove("hidden");
