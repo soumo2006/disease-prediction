@@ -439,7 +439,7 @@
       { value: "yellowing of eyes", label: "Yellowing Of Eyes" },
       { value: "yellowish skin", label: "Yellowish Skin" }
     ];
-    const state = { symptoms: [], options: bundledSymptoms, optionsStatus: "ready", apiAwake: false, symptomsRequest: null, diseases: [], activeIndex: -1, advice: "", prediction: null, isLoading: false };
+    const state = { symptoms: [], options: bundledSymptoms, apiAwake: false, diseases: [], activeIndex: -1, advice: "", prediction: null, isLoading: false };
     const $ = (selector) => document.querySelector(selector);
     const input = $("#symptom-search");
     const dropdown = $("#symptom-options");
@@ -628,25 +628,26 @@
       lastFocusedElement?.focus();
     }
     const sleep = (ms) => new Promise((resolve) => window.setTimeout(resolve, ms));
+    const retryableStatuses = new Set([502, 503, 504]);
     // The free API server sleeps when idle and can take up to a minute to wake.
-    // Keep trying, with a timeout per attempt, for about 90 seconds in total.
-    async function fetchWithRetry(path, options = {}) {
-      const deadline = Date.now() + 95000;
+    // Try a few times, with a timeout on each attempt, then give up.
+    async function fetchWithRetry(path, options = {}, attempts = 4) {
       let lastError;
-      for (let attempt = 1; ; attempt += 1) {
+      for (let attempt = 1; attempt <= attempts; attempt += 1) {
         const controller = new AbortController();
         const timer = window.setTimeout(() => controller.abort(), 25000);
         try {
           const response = await fetch(apiUrl(path), { ...options, signal: controller.signal });
           window.clearTimeout(timer);
-          if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
-          return response;
+          if (response.ok || !retryableStatuses.has(response.status) || attempt === attempts) return response;
+          lastError = new Error("The server is still waking up. Please try again in a moment.");
         } catch (error) {
           window.clearTimeout(timer);
-          lastError = error;
-          if (Date.now() + 3000 >= deadline) break;
-          await sleep(attempt < 3 ? 2000 : 4000);
+          lastError = error && error.name === "AbortError"
+            ? new Error("The server took too long to answer. Please try again in a moment.")
+            : error;
         }
+        await sleep(2000 * attempt);
       }
       throw lastError;
     }
@@ -709,62 +710,37 @@
         root.append(chip);
       });
     }
-    function dropdownMessage(message, actionLabel) {
-      const box = document.createElement("div");
-      box.className = "flex items-center justify-between gap-3 px-3 py-3 text-xs text-slate-500";
-      const text = document.createElement("span");
-      text.textContent = message;
-      box.append(text);
-      if (actionLabel) {
-        const action = document.createElement("button");
-        action.type = "button";
-        action.className = "shrink-0 rounded-lg border border-teal-200 bg-teal-50 px-2.5 py-1.5 text-[11px] font-semibold text-teal-700 transition hover:bg-teal-100";
-        action.textContent = actionLabel;
-        action.addEventListener("click", (event) => {
-          event.stopPropagation();
-          loadSymptoms();
-        });
-        box.append(action);
-      }
-      return box;
-    }
     function renderOptions() {
       const matches = state.options;
       dropdown.replaceChildren();
       state.activeIndex = -1;
-      if (state.optionsStatus === "loading") {
-        dropdown.append(dropdownMessage("Loading the symptom list… The free server can take up to a minute to wake."));
-      } else if (!matches.length) {
-        dropdown.append(dropdownMessage("The symptom list could not be loaded. Check your connection and try again.", "Retry"));
-      } else {
-        matches.forEach((item, index) => {
-          const option = document.createElement("button");
-          option.type = "button";
-          option.id = `symptom-option-${index}`;
-          option.role = "option";
-          const selected = state.symptoms.some((chosen) => chosen.value === item.value);
-          option.setAttribute("aria-selected", String(selected));
-          option.setAttribute("aria-checked", String(selected));
-          option.dataset.active = "false";
-          option.className = "search-option flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-slate-700 transition hover:bg-teal-50 hover:text-teal-800";
-          const checkbox = document.createElement("span");
-          checkbox.className = `grid h-4 w-4 shrink-0 place-items-center rounded border ${selected ? "border-teal-600 bg-teal-600 text-white" : "border-slate-300 bg-white text-transparent"}`;
-          checkbox.setAttribute("aria-hidden", "true");
-          checkbox.textContent = selected ? "✓" : "";
-          const label = document.createElement("span");
-          label.className = "min-w-0 flex-1";
-          label.textContent = displaySymptom(item);
-          const add = document.createElement("span");
-          add.className = "shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-500";
-          add.textContent = currentText(selected ? "sample-selected" : "sample-select");
-          option.append(checkbox, label, add);
-          option.addEventListener("click", (event) => {
-            event.stopPropagation();
-            selectSymptom(item);
-          });
-          dropdown.append(option);
+      matches.forEach((item, index) => {
+        const option = document.createElement("button");
+        option.type = "button";
+        option.id = `symptom-option-${index}`;
+        option.role = "option";
+        const selected = state.symptoms.some((chosen) => chosen.value === item.value);
+        option.setAttribute("aria-selected", String(selected));
+        option.setAttribute("aria-checked", String(selected));
+        option.dataset.active = "false";
+        option.className = "search-option flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-xs font-medium text-slate-700 transition hover:bg-teal-50 hover:text-teal-800";
+        const checkbox = document.createElement("span");
+        checkbox.className = `grid h-4 w-4 shrink-0 place-items-center rounded border ${selected ? "border-teal-600 bg-teal-600 text-white" : "border-slate-300 bg-white text-transparent"}`;
+        checkbox.setAttribute("aria-hidden", "true");
+        checkbox.textContent = selected ? "✓" : "";
+        const label = document.createElement("span");
+        label.className = "min-w-0 flex-1";
+        label.textContent = displaySymptom(item);
+        const add = document.createElement("span");
+        add.className = "shrink-0 rounded-full bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-500";
+        add.textContent = currentText(selected ? "sample-selected" : "sample-select");
+        option.append(checkbox, label, add);
+        option.addEventListener("click", (event) => {
+          event.stopPropagation();
+          selectSymptom(item);
         });
-      }
+        dropdown.append(option);
+      });
       dropdown.classList.remove("hidden");
       input.setAttribute("aria-expanded", "true");
     }
@@ -929,13 +905,16 @@
       $("#result-content").classList.add("hidden");
       setLoading(true);
       try {
-        const response = await fetch(apiUrl("/api/predict"), {
+        const response = await fetchWithRetry("/api/predict", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ symptoms: state.symptoms.map((item) => item.value) })
         });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.detail || "The analysis could not be completed.");
+        let data = null;
+        try { data = await response.json(); } catch (error) { data = null; }
+        if (!response.ok) {
+          throw new Error((data && data.detail) || "The server is still waking up. Please try again in a moment.");
+        }
         showResults(data);
       } catch (error) {
         $("#welcome-state").classList.remove("hidden");
@@ -1087,34 +1066,22 @@
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       showToast("Your PDF report is downloading");
     }
-    function loadSymptoms() {
-      if (state.symptomsRequest) return state.symptomsRequest;
+    async function loadSymptoms() {
       $("#engine-status").textContent = "Connecting to AI engine…";
-      state.symptomsRequest = (async () => {
-        try {
-          const response = await fetchWithRetry("/api/symptoms");
-          const data = await response.json();
-          const options = Array.isArray(data.symptoms) ? data.symptoms : [];
-          if (!options.length) throw new Error("The server returned an empty symptom list.");
-          state.options = options;
-          state.optionsStatus = "ready";
-          state.apiAwake = true;
-          $("#engine-status").textContent = "AI Engine Ready";
-          setError("");
-          if (!dropdown.classList.contains("hidden")) renderOptions();
-        } catch (error) {
-          // Keep showing the bundled list while the free server sleeps.
-          state.optionsStatus = state.options.length ? "ready" : "error";
-          $("#engine-status").textContent = idleEngineLabel();
-          if (!state.options.length) {
-            setError("The symptom list could not be loaded. Check your connection, then tap Retry in the symptom list.");
-          }
-          if (!dropdown.classList.contains("hidden")) renderOptions();
-        } finally {
-          state.symptomsRequest = null;
-        }
-      })();
-      return state.symptomsRequest;
+      try {
+        const response = await fetchWithRetry("/api/symptoms");
+        if (!response.ok) throw new Error("The symptom list request failed.");
+        const data = await response.json();
+        const options = Array.isArray(data.symptoms) ? data.symptoms : [];
+        if (!options.length) throw new Error("The server returned an empty symptom list.");
+        state.options = options;
+        state.apiAwake = true;
+        $("#engine-status").textContent = "AI Engine Ready";
+        if (!dropdown.classList.contains("hidden")) renderOptions();
+      } catch (error) {
+        // Keep showing the bundled list while the free server sleeps.
+        $("#engine-status").textContent = idleEngineLabel();
+      }
     }
     input.addEventListener("focus", renderOptions);
     input.addEventListener("click", renderOptions);
@@ -1173,17 +1140,10 @@
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") closeConditionDetails();
     });
-          $("#presets").addEventListener("click", (event) => {
+    $("#presets").addEventListener("click", (event) => {
       const button = event.target.closest("[data-preset]");
       if (!button) return;
       const note = $("#preset-note");
-      if (state.optionsStatus !== "ready") {
-        note.textContent = state.optionsStatus === "loading"
-          ? "The symptom list is still loading. Please try again in a moment."
-          : "The symptom list is not loaded yet. Tap Retry in the symptom list, then try this sample again.";
-        note.classList.remove("hidden");
-        return;
-      }
       const matches = fuzzyPresetMatches(button.dataset.preset);
       if (!matches.length) {
         note.textContent = "We couldn’t find matching symptoms in the model’s symptom list. Please search and select symptoms manually.";
